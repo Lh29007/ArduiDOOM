@@ -2,11 +2,20 @@
 
 Put your DOOM IWAD here as `doom1.wad`. **Not included in this repo** — see the main [README's Licensing section](../README.md#licensing) for why.
 
-The free shareware release works fine (it's what this project was built and tested against — E1M1, the level `avr/src/level1.c` runs, is in it). One legitimate mirror, verified during development (`IWAD` magic, 1264 lumps, exact known size 4,196,020 bytes):
+The shareware IWAD used by this project contains E1M1, the level `avr/src/level1.c` runs. The setup scripts download it from this Internet Archive file URL only when `wad/doom1.wad` does not already exist:
 
 ```
-curl -L -o doom1.wad https://distro.ibiblio.org/pub/linux/distributions/slitaz/sources/packages/d/doom1.wad
+https://archive.org/download/doom-1_202612/DOOM1.WAD
 ```
+
+You can download it manually with:
+
+```bash
+mkdir -p wad
+curl --fail --location -o wad/doom1.wad https://archive.org/download/doom-1_202612/DOOM1.WAD
+```
+
+The installers perform a structural sanity check before saving a newly downloaded file: it must have an `IWAD` header and a lump directory that fits inside the file. This does not verify a cryptographic checksum or independently establish the file's provenance. Existing `wad/doom1.wad` files are preserved and never overwritten by setup.
 
 If you already own a commercial IWAD (`DOOM.WAD`, `DOOM2.WAD`, etc.) from a legal copy of the game, that works too — just name it `doom1.wad` (or edit `MAP_NAME`/paths in `tools/gen_map.py` if you want a different starting level than E1M1).
 
