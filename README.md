@@ -11,7 +11,7 @@ This is a real, working, thoroughly-tested project, not a proof-of-concept sketc
 
 ## Install dependencies
 
-**Setup scripts** run every step below automatically: install the AVR toolchain, create a project-local Python virtual environment (`.venv`), install the Python packages there, and download the WAD. This avoids Debian 12/13's PEP 668 `externally-managed-environment` error. The launchers automatically use `.venv`, so you do not need to activate it manually. Pick your OS and paste the whole block into a terminal from scratch (clone included):
+**Setup scripts** run every step below automatically: install the AVR toolchain, create a project-local Python virtual environment (`.venv`), install the Python packages there, and download the WAD if it is not already present. This avoids Debian 12/13's PEP 668 `externally-managed-environment` error. The launchers automatically use `.venv`, so you do not need to activate it manually. Pick your OS and paste the whole block into a terminal from scratch (clone included):
 
 Windows (PowerShell):
 
@@ -65,16 +65,17 @@ python3 -m venv .venv
 
 # Windows PowerShell
 py -3 -m venv .venv
-.venv\\Scripts\\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-**3. The DOOM IWAD** (not bundled, see [Licensing](#licensing)):
+**3. The DOOM IWAD** (not bundled; the setup scripts fetch the shareware IWAD from the Internet Archive only when `wad/doom1.wad` is absent):
 
-```
-curl -L -o wad/doom1.wad https://distro.ibiblio.org/pub/linux/distributions/slitaz/sources/packages/d/doom1.wad
+```bash
+mkdir -p wad
+curl --fail --location -o wad/doom1.wad https://archive.org/download/doom-1_202612/DOOM1.WAD
 ```
 
-(the free shareware release, legal to redistribute by id Software's own terms, see [wad/README.md](wad/README.md) for details or if you'd rather point this at a commercial IWAD you already own)
+You can also place your own legally obtained IWAD at `wad/doom1.wad`. The setup scripts never overwrite an existing file. Before saving a newly downloaded file, they check that it has an `IWAD` header and a plausible in-file lump directory. This is a structural sanity check, not a cryptographic checksum or proof of provenance. See [wad/README.md](wad/README.md) for details.
 
 **4. Driver check (Windows + CH340-based clones):** if Device Manager shows the board's driver as failed/missing, install the WCH CH340 driver. Windows doesn't always fetch it automatically. Most genuine Arduino Unos (ATmega16U2-based) don't need this.
 
@@ -222,8 +223,8 @@ because they aren't ours:
 - **`wad/doom1.wad`** (or whatever IWAD you point this at) is id Software's
   copyrighted game data. It is **not included or redistributed** by this
   repository. The shareware `doom1.wad` is freely distributable by id
-  Software's own terms; a commercial IWAD is not, and you're responsible for
-  only supplying one you're legally entitled to use.
+  Software's own terms; a commercial IWAD is not, and you're responsible
+  for only supplying one you're legally entitled to use.
 
 ## Credits
 
