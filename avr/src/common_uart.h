@@ -1,0 +1,133 @@
+/* doom-avr is an artfical project
+ * Copyright (C) 2026 Talha Berk Arslan
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * See LICENSE for the full license text.
+ */
+
+/* Shared UART helpers for doom-avr chunks. Header-only (all static) since
+ * each chunk is compiled+linked as its own independent standalone binary --
+ * there's no shared runtime library across chunk swaps, only shared source. */
+#ifndef DOOM_AVR_COMMON_UART_H
+#define DOOM_AVR_COMMON_UART_H
+
+#include <avr/io.h>
+#include <avr/interrupt.h>
+#include <avr/pgmspace.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+#define F_CPU 16000000UL
+#define BAUD 115200UL
+#include <util/delay.h>
+/* U2X0=1 (double-speed asynchronous mode) gives UBRR=16 at 16 MHz /
+ * 115200 -> actual baud 117647 (+2.1%). The earlier normal-speed
+ * UBRR=8 setting ran at 111111 (-3.55%): TX still read cleanly on the
+ * host, but RX sampled bit 7 in the stop bit and returned every byte
+ * with 0x80 forced on (menu ASCII 's'/'\r' and the packed-game input
+ * frames were all corrupted). Verified on the physical Uno. */
+#define UBRR_VALUE (((F_CPU + 4UL * BAUD) / (8UL * BAUD)) - 1)
+
+/* RX ring buffer, filled by USART_RX_vect below. The ATmega328p's own RX
+ * hardware only holds 2 bytes; without this, any byte that arrives while
+ * the chunk is busy elsewhere (e.g. mid-way through draw_menu()'s blocking
+ * TX writes) gets silently dropped on overrun -- observed as "pressed
+ * Enter right after an arrow key and it just didn't register" and as lost
+ * bytes from the host's multi-byte mouse-click bursts (several w/s bytes
+ * plus \r sent back-to-back with no gap). Enlarged to 128 bytes in Step B1:
+ * a render frame can keep the main loop busy for several hundred ms, and
+ * 4-byte packed input snapshots at 50 Hz must not overflow the ring during
+ * that stall. 128 bytes = 32 snapshots (~640 ms of margin). */
+#define UART_RX_BUF_SIZE 128
+static volatile uint8_t uart_rx_buf[UART_RX_BUF_SIZE];
+static volatile uint8_t uart_rx_head = 0;
+static volatile uint8_t uart_rx_tail = 0;
+
+ISR(USART_RX_vect)
+{
+    uint8_t c = UDR0;
+    uint8_t next_head = (uint8_t)((uart_rx_head + 1) & (UART_RX_BUF_SIZE - 1));
+    if (next_head != uart_rx_tail) {
+        uart_rx_buf[uart_rx_head] = c;
+        uart_rx_head = next_head;
+    } /* else: buffer truly full (128 unread bytes) -- drop */
+}
+
+static inline void uart_init(void)
+{
+    UCSR0A = (1 << U2X0);
+    UBRR0H = (uint8_t)(UBRR_VALUE >> 8);
+    UBRR0L = (uint8_t)UBRR_VALUE;
+    UCSR0B = (1 << TXEN0) | (1 << RXEN0) | (1 << RXCIE0);
+    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00); /* 8N1 */
+    sei();
+}
+
+static inline void uart_putc(char c)
+{
+    while (!(UCSR0A & (1 << UDRE0))) {}
+    UDR0 = (uint8_t)c;
+}
+
+static inline void uart_puts_P(const char *s)
+{
+    char c;
+    while ((c = pgm_read_byte(s++)) != 0) {
+        if (c == '\n') uart_putc('\r');
+        uart_putc(c);
+    }
+}
+
+static inline void uart_puts(const char *s)
+{
+    while (*s) {
+        if (*s == '\n') uart_putc('\r');
+        uart_putc(*s++);
+    }
+}
+
+static inline bool uart_available(void)
+{
+    return uart_rx_head != uart_rx_tail;
+}
+
+static inline char uart_getc(void)
+{
+    while (!uart_available()) {}
+    char c = (char)uart_rx_buf[uart_rx_tail];
+    uart_rx_tail = (uint8_t)((uart_rx_tail + 1) & (UART_RX_BUF_SIZE - 1));
+    return c;
+}
+
+/* Non-blocking single-byte receive; returns false if the ring is empty. */
+static inline bool uart_rx_pop(uint8_t *out)
+{
+    if (uart_rx_head == uart_rx_tail) return false;
+    *out = uart_rx_buf[uart_rx_tail];
+    uart_rx_tail = (uint8_t)((uart_rx_tail + 1) & (UART_RX_BUF_SIZE - 1));
+    return true;
+}
+
+/* The auto-reset (DTR toggle) that brings up a freshly-flashed chunk
+ * glitches the UART RX line for a few ms; left unhandled, that noise can
+ * be misread as real 'w'/'s'/'\r' commands right after boot. Call this
+ * once at the top of main(), before doing anything else, to drain it. */
+static inline void uart_flush_boot_noise(void)
+{
+    for (uint16_t i = 0; i < 300; i++) {
+        while (uart_available()) { (void)uart_getc(); }
+        _delay_ms(1);
+    }
+}
+
+/* Ask the host to reflash this chip with a new chunk. The running chunk
+ * is about to be overwritten, so callers should halt right after this. */
+static inline void request_chunk_P(const char *name_p)
+{
+    uart_puts_P(PSTR("REQ:"));
+    char c;
+    while ((c = pgm_read_byte(name_p++)) != 0) uart_putc(c);
+    uart_putc('\r');
+    uart_putc('\n');
+}
+
+#endif
