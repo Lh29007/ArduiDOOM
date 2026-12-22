@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Debian/Ubuntu setup: AVR toolchain + isolated Python environment + IWAD.
+# Debian/Ubuntu setup: AVR toolchain + isolated Python environment + IWAD + firmware build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
@@ -15,12 +15,12 @@ if ! command -v apt-get >/dev/null 2>&1; then
 fi
 
 echo
-echo "[1/4] Installing system dependencies..."
+echo "[1/5] Installing system dependencies..."
 sudo apt-get update
 sudo apt-get install -y gcc-avr avr-libc avrdude python3 python3-full python3-venv curl
 
 echo
-echo "[2/4] Creating project-local Python virtual environment..."
+echo "[2/5] Creating project-local Python virtual environment..."
 if [ ! -x "$ROOT/.venv/bin/python" ]; then
     python3 -m venv "$ROOT/.venv"
 fi
@@ -29,13 +29,13 @@ PIP_USER=0 "$ROOT/.venv/bin/python" -m pip install --upgrade pip
 PIP_USER=0 "$ROOT/.venv/bin/python" -m pip install -r "$ROOT/requirements.txt"
 
 echo
-echo "[3/4] Checking AVR toolchain..."
+echo "[3/5] Checking AVR toolchain..."
 command -v avr-gcc
 command -v avrdude
 avr-gcc --version | head -n 1
 
 echo
-echo "[4/4] DOOM shareware IWAD..."
+echo "[4/5] DOOM shareware IWAD..."
 WAD_PATH="$ROOT/wad/doom1.wad"
 WAD_URL="https://archive.org/download/doom-1_202612/DOOM1.WAD"
 mkdir -p "$ROOT/wad"
@@ -65,6 +65,7 @@ if [ -e "$WAD_PATH" ]; then
         exit 1
     fi
     echo "wad/doom1.wad already exists; keeping it (no download performed)."
+    validate_iwad "$WAD_PATH"
 else
     TMP_WAD="$WAD_PATH.download"
     trap 'rm -f "$TMP_WAD"' EXIT
@@ -78,8 +79,12 @@ else
 fi
 
 echo
+echo "[5/5] Building AVR firmware and host chunks..."
+"$ROOT/.venv/bin/python" "$ROOT/doomavr.py" build
+
+echo
 echo "Setup complete!"
-echo "Launch with: ./launch.sh"
+echo "Firmware build completed. Launch with: ./launch.sh"
 echo "The launcher uses .venv automatically; no activation is needed."
 echo
 echo "If your board is not accessible, add your account to dialout:"
