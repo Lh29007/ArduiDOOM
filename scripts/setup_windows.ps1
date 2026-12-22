@@ -45,10 +45,39 @@ if (-not (Get-Command avr-gcc -ErrorAction SilentlyContinue)) {
 
 Write-Host "[5/5] DOOM shareware IWAD"
 $WadPath = Join-Path $RepoRoot "wad\doom1.wad"
-New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot "wad") | Out-Null
-if (-not (Test-Path $WadPath)) {
-    Invoke-WebRequest -Uri "https://distro.ibiblio.org/pub/linux/distributions/slitaz/sources/packages/d/doom1.wad" -OutFile $WadPath
-} else { Write-Host "wad\doom1.wad already exists; keeping it." }
+$WadUrl = "https://archive.org/download/doom-1_202612/DOOM1.WAD"
+$WadDir = Join-Path $RepoRoot "wad"
+New-Item -ItemType Directory -Force -Path $WadDir | Out-Null
+
+function Test-Iwad([string]$Path) {
+    $Bytes = [System.IO.File]::ReadAllBytes($Path)
+    if ($Bytes.Length -lt 12 -or [System.Text.Encoding]::ASCII.GetString($Bytes, 0, 4) -ne "IWAD") {
+        throw "Invalid WAD: expected an IWAD header. File left untouched: $Path"
+    }
+    $Count = [BitConverter]::ToUInt32($Bytes, 4)
+    $DirectoryOffset = [BitConverter]::ToUInt32($Bytes, 8)
+    if ($Count -eq 0 -or $DirectoryOffset -lt 12 -or ([uint64]$DirectoryOffset + ([uint64]$Count * 16)) -gt [uint64]$Bytes.Length) {
+        throw "Invalid IWAD: directory is outside the file or empty. File left untouched: $Path"
+    }
+    Write-Host "Valid IWAD header: $Count lumps, $($Bytes.Length) bytes."
+}
+
+if (Test-Path $WadPath) {
+    if ((Get-Item $WadPath).Length -eq 0) { throw "wad\doom1.wad exists but is empty; it was not overwritten." }
+    Write-Host "wad\doom1.wad already exists; keeping it (no download performed)."
+} else {
+    $TempWad = "$WadPath.download"
+    try {
+        Write-Host "Downloading shareware IWAD from Internet Archive..."
+        Invoke-WebRequest -Uri $WadUrl -OutFile $TempWad
+        if ((Get-Item $TempWad).Length -eq 0) { throw "Downloaded file is empty." }
+        Test-Iwad $TempWad
+        Move-Item -LiteralPath $TempWad -Destination $WadPath
+        Write-Host "Downloaded and validated wad\doom1.wad."
+    } finally {
+        if (Test-Path $TempWad) { Remove-Item -LiteralPath $TempWad -Force }
+    }
+}
 
 Write-Host ""
 Write-Host "Setup complete! Launch with: .\launch.bat"
