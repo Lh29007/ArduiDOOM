@@ -58,8 +58,14 @@ Make sure both `avr-gcc` and `avrdude` end up on `PATH` afterward (`avr-gcc --ve
 
 **2. Python packages:**
 
-```
-pip install -r requirements.txt      # pyserial + pygame
+```bash
+# Linux / macOS
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+
+# Windows PowerShell
+py -3 -m venv .venv
+.venv\\Scripts\\python.exe -m pip install -r requirements.txt
 ```
 
 **3. The DOOM IWAD** (not bundled, see [Licensing](#licensing)):
