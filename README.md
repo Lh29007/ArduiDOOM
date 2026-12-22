@@ -11,7 +11,7 @@ This is a real, working, thoroughly-tested project, not a proof-of-concept sketc
 
 ## Install dependencies
 
-**Setup scripts** run every step below automatically: install the AVR toolchain, install the Python packages, and download the WAD. Pick your OS and paste the whole block into a terminal from scratch (clone included):
+**Setup scripts** run every step below automatically: install the AVR toolchain, create a project-local Python virtual environment (`.venv`), install the Python packages there, and download the WAD. This avoids Debian 12/13's PEP 668 `externally-managed-environment` error. The launchers automatically use `.venv`, so you do not need to activate it manually. Pick your OS and paste the whole block into a terminal from scratch (clone included):
 
 Windows (PowerShell):
 
@@ -19,6 +19,7 @@ Windows (PowerShell):
 git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
 powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
+.\launch.bat
 ```
 
 Linux (Debian/Ubuntu, apt-based):
@@ -26,8 +27,9 @@ Linux (Debian/Ubuntu, apt-based):
 ```
 git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
-chmod +x scripts/setup_linux.sh
+chmod +x scripts/setup_linux.sh launch.sh
 ./scripts/setup_linux.sh
+./launch.sh
 ```
 
 macOS (Homebrew):
@@ -35,8 +37,9 @@ macOS (Homebrew):
 ```
 git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
-chmod +x scripts/setup_macos.sh
+chmod +x scripts/setup_macos.sh launch.sh launch_macos.sh
 ./scripts/setup_macos.sh
+./launch_macos.sh
 ```
 
 This snapshot was built and verified on **Linux** with a **Miuzei Arduino Uno-compatible board** (ATmega328P, 16 MHz, existing Optiboot bootloader). The setup scripts are convenience helpers for Linux, macOS and Windows; the Windows script was documented as hardware-tested in the original project, while the macOS/Windows scripts were not run end-to-end in this snapshot's verification.
@@ -71,12 +74,20 @@ curl -L -o wad/doom1.wad https://distro.ibiblio.org/pub/linux/distributions/slit
 
 ## Quickstart
 
-Once the above is done:
+Once setup is complete, start the game with the OS launcher:
+
+- Linux: `./launch.sh`
+- macOS: `./launch_macos.sh`
+- Windows: `launch.bat`
+
+The launcher lists detected serial ports and asks for the Arduino port. You can also pass it directly, for example `./launch.sh /dev/ttyACM0` or `launch.bat COM10`.
+
+For manual use, the project-local Python can run the CLI directly:
 
 ```
-python doomavr.py ports              # find your board's COM port
-python doomavr.py build              # compile every chunk into host/chunks/
-python doomavr.py run COM10          # flash the main menu and launch the host client
+.venv/bin/python doomavr.py ports       # Linux/macOS
+.venv/bin/python doomavr.py build
+.venv/bin/python doomavr.py run PORT
 ```
 
 `run` always reflashes MENU.BIN before it starts, so the client and the board's actual
