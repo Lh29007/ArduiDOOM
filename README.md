@@ -16,7 +16,7 @@ This is a real, working, thoroughly-tested project, not a proof-of-concept sketc
 Windows (PowerShell):
 
 ```
-git clone https://github.com/<your-account>/ArduiDOOM.git
+git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
 powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
 ```
@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
 Linux (Debian/Ubuntu, apt-based):
 
 ```
-git clone https://github.com/<your-account>/ArduiDOOM.git
+git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
 chmod +x scripts/setup_linux.sh
 ./scripts/setup_linux.sh
@@ -33,7 +33,7 @@ chmod +x scripts/setup_linux.sh
 macOS (Homebrew):
 
 ```
-git clone https://github.com/<your-account>/ArduiDOOM.git
+git clone https://github.com/Lh29007/ArduiDOOM.git
 cd ArduiDOOM
 chmod +x scripts/setup_macos.sh
 ./scripts/setup_macos.sh
